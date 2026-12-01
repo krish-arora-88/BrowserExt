@@ -1,18 +1,13 @@
-Replace the plain Markdown editor on the Admin Portal KB review screen with MDXEditor (@mdxeditor/editor). Reviewers are non-technical and must never need to type Markdown syntax.
+Don't pick A, B or C yet. Do these in order and stop after the report.
 
-SCOPE
-- Frontend only. The editor loads the existing content.md string and saves a Markdown string through the existing save call. No backend, chunking or storage changes.
-- Check the MDXEditor docs first and use its built-in plugins, no custom code where a plugin exists:
-  - toolbar: block type (Paragraph, Heading 1/2/3), bold, italic, bullet list, numbered list, link, table
-  - headings, lists, link, table plugins to match the toolbar
-  - frontmatter plugin, so the YAML block is edited separately from the body
-  - diff/source plugin, with the diff comparing against the Markdown as loaded
-- Do not enable anything Markdown can't store (images, JSX, code sandboxes).
-- No other new dependencies, no new abstractions.
+1. CONTENT CHECK (the blocker). For all 38 documents in data/, compare before and after the editor round trip as plain word sequences: strip Markdown punctuation and whitespace, then diff the words. Report per document: words lost, words added, heading count before/after. For 72527, 73013 and EIM FAQs, show me exactly which table lines disappeared and where their text went.
 
-VERIFY BEFORE YOU FINISH
-1. Open a KB document that has a table. Save with no edits. Show me the diff of content.md before and after.
-2. Run tests/test_chunking.py against the saved output of that document and confirm heading and chunk counts match the original.
-3. If either check shows lost content or changed headings, stop and tell me. Do not work around it.
+2. LOAD CHECK. Enable quotePlugin. Report which of the 38 documents load in rich-text mode and which fail, with the failing syntax for each.
 
-Keep the change small. Tell me which files you touched and why, one line each.
+3. REDUCE THE REWRITE. Check the MDXEditor docs for toMarkdownOptions. If it exists, set bullet, emphasis, strong and ordered-list markers to match what our extractors emit, and turn off table cell padding and pipe alignment if the table plugin allows it. Re-run step 1 and report the byte size and diff line count for the ICFR Job Aid before and after this change.
+
+4. DIFF BASELINE. Make the diff view compare against the editor's own first serialization at load, not the raw file, so reviewers see only their own edits.
+
+Pass criteria: zero words lost, heading counts equal, all 38 documents load. Chunk counts are reported for information only, not pass/fail.
+
+If any document loses words, stop and show me. Frontend only, no backend changes, no new dependencies.
