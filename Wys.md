@@ -1,20 +1,15 @@
-Change how the KB review editor saves. Keep MDXEditor and the current plugins, add quotePlugin.
+Close these, in order. Frontend only.
 
-RULE: the saved file is the original Markdown with only the reviewer's changed blocks replaced. Untouched content must be byte-identical to what was loaded.
+1. DEPENDENCIES. Declare the five mdast-util-* and micromark-extension-* packages that kbBlocks.ts imports in package.json, pinned to the versions already installed. No version changes.
 
-MECHANISM (one pure function plus wiring):
-1. On load, parse the original Markdown and record each top-level block's exact source text and the whitespace between blocks, using node positions. Use a parser already in the dependency tree.
-2. Take the editor's first serialization as the baseline and split it into top-level blocks the same way. Block i of the baseline corresponds to block i of the original.
-3. On save, split the current serialization into blocks and diff them against the baseline blocks as a sequence. Unchanged block: emit the original source text. Changed or new block: emit the editor's text. Deleted block: drop it. Keep the original separators where both neighbours are unchanged.
-4. "Unsaved changes" is true only when the result differs from the original file.
-5. If the original and baseline block counts don't match for a document, open it read-only with a banner saying it needs an admin fix. Don't guess an alignment.
+2. DIFF VIEW. Set the diff baseline to the editor's first serialization, so the diff shows only the reviewer's edits and no formatting noise.
 
-DROP from the earlier plan: toMarkdownOptions tuning, the table-padding function, the word-comparison load guard, the 5% size rule.
+3. FRONTMATTER GUARD. Before saving, if the original had frontmatter and the merged output doesn't start with it, block the save and show an error. Add a unit test.
 
-TESTS (all 38 documents in data/):
-- Save with no edits: output is byte-identical to the input for every document that loads.
-- Edit one paragraph in a document with tables and numbered lists: only that block differs.
-- Add a block, delete a block: neighbours are unchanged.
-- Report any document that hits rule 5, with the reason.
+4. NUMBERING WARNING. At load, compare each original block with its baseline block as word-and-numeral sequences, as you did in testing. If any block differs, show a warning banner: editing those lists will renumber them, and the document needs an admin fix. Keep the document editable. It should fire on EIM 001, EIM FAQs and the System Navigation Guide only.
 
-Frontend only, no backend changes, no new dependencies. Explain the block-diff function line by line so I can review it. Stop and tell me if the 1:1 block correspondence in step 2 doesn't hold on real documents.
+5. MORE UNIT TESTS for mergeBlocks: two identical blocks with an edit next to one of them, edits to two adjacent blocks, an edit to the first block, an edit to the last block.
+
+6. SOURCE DEFECTS. Give me one table: document, defect, exact lines, proposed fix. Cover 204 External Regulatory Issues, the three numbering documents, the pseudo-tables in 72527 and 73013, and the page-header lines in EIM FAQs. Don't apply the fixes.
+
+Re-run the 38-document check and the unit tests, and report.
