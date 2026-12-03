@@ -1,26 +1,48 @@
+%%{init: {"flowchart": {"wrappingWidth": 360}}}%%
 flowchart TD
-    S(["Incident reaches the<br/>assessment agent"]) --> L{"Location known and<br/>outside US / Global?"}
-    L -- Yes --> NR1["Not reportable<br/>by rule, no AI call"]
-    L -- "No, or location missing" --> P{"Priority P1?"}
-    P -- Yes --> R1["Reportable<br/>by rule, no AI call"]
-    P -- No --> Q["AI answers the<br/>four FRB questions"]
-    Q --> Q1{"Q1: data or<br/>system impact?"}
-    Q1 -- No --> NR2["Not reportable"]
-    Q1 -- Yes --> Q2{"Any of Q2 operational,<br/>Q3 financial / reputational,<br/>Q4 systemic risk?"}
-    Q2 -- No --> NR2
-    Q2 -- Yes --> R2["Reportable"]
-    R1 --> DR(["To the drafting agent"])
-    R2 --> DR
-    NR1 --> LOD(["To 1LOD, then 2LOD,<br/>to confirm or override"])
-    NR2 --> LOD
+    A(["ServiceNow e-mail arrives"]) --> B{"New incident<br/>number?"}
+    B -- Yes --> C["Incident created<br/>from the e-mail"]
+    B -- No --> U["Update waits:<br/>everyone sees old vs new"]
+    U --> M["MIMT accepts, dismisses<br/>or edits"]
+    C --> AI["Assessment agent"]
+    M -. "Re-run assessment<br/>(MIMT's choice)" .-> AI
 
-    classDef rule fill:#dbe7fb,stroke:#4f7fd9,color:#1a3a73
+    AI -- Not reportable --> N1
+    AI -- Reportable --> D
+
+    subgraph REP [" "]
+        D["Drafting agent"] --> L1["1LOD reviews draft"]
+        L1 -- Approve --> L2["2LOD reviews draft"]
+        L2 -- Approve --> REG(["Send to Reg Relations"])
+        REG -.- OQ["`**Open questions for business**
+1. Who sends it to the regulators (FRB, OCC, ...): Reg Relations by hand, or Anchor AI by e-mail?
+2. How do we record that it was sent, and sent right?
+3. If ServiceNow updates arrive after sending, do we approve and send an updated notification?`"]
+        L1 -. "Re-draft with comments<br/>from both LODs" .-> D
+        L2 -. "Send back<br/>with comments" .-> L1
+    end
+
+    subgraph NREP [" "]
+        N1["1LOD reviews<br/>not-reportable decision"] -- Approve --> N2["2LOD reviews<br/>not-reportable decision"]
+        N2 -- Approve --> RP(["Closed:<br/>not reportable"])
+    end
+
+    L1 -. Reject .-> N2
+    L2 -. Reject .-> RP
+    N1 -. "1LOD overrides" .-> D
+    N2 -. "2LOD overrides" .-> D
+
+    classDef system fill:#dbe7fb,stroke:#4f7fd9,color:#1a3a73
     classDef ai fill:#ece9fd,stroke:#7f77dd,color:#3c3489
-    classDef yes fill:#e1f5e6,stroke:#4c9a5f,color:#1d4a28
-    classDef no fill:#fbe9e7,stroke:#c0624a,color:#6b2414
+    classDef lod fill:#e1f5e6,stroke:#4c9a5f,color:#1d4a28
+    classDef mimt fill:#fbf3cf,stroke:#c2a822,color:#5a4b05
     classDef done fill:#ffffff,stroke:#888888,color:#333333
-    class L,P,Q1,Q2 rule
-    class Q ai
-    class R1,R2 yes
-    class NR1,NR2 no
-    class S,DR,LOD done
+    classDef question fill:#fff4e5,stroke:#d08a2a,color:#6b3d05,stroke-dasharray:5 4
+    class A,B,C,U system
+    class AI,D ai
+    class L1,L2,N1,N2 lod
+    class M mimt
+    class REG,RP done
+    class OQ question
+    style REP fill:#ffffff,stroke:#ffffff
+    style NREP fill:#ffffff,stroke:#ffffff
