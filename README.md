@@ -1,30 +1,40 @@
 flowchart TD
-    A["ServiceNow e-mail arrives<br/>in the app's mailbox"] --> B{"New incident number?<br/>Fixed rules, no AI"}
-    B -- No --> U["Update waits;<br/>MIMT can see versions side-by-side"]
-    U --> M["MIMT accepts, dismisses<br/>or edits manually"]
-    M --> R["Run assessment again?<br/>MIMT's choice"]
+    A(["ServiceNow e-mail arrives"]) --> B{"New incident<br/>number?"}
     B -- Yes --> C["Incident created<br/>from the e-mail"]
-    C --> AI{"AI assesses"}
-    R -- Yes --> AI
-    AI -- Reportable --> D["AI drafts the notification"]
-    AI -- Not reportable --> N1{"1LOD reviews<br/>not-reportable decision"}
-    N1 -- Approves --> N2{"2LOD reviews<br/>not-reportable decision"}
-    N2 -- Approves --> RP(["Rejected pile<br/>closed as not reportable"])
-    N1 -- "Override: flag as reportable" --> D
-    N2 -- "Override: flag as reportable" --> D
-    D --> L1{"1LOD reviews draft"}
-    L1 -- "Add feedback and re-draft" --> D
-    L1 -- Approve --> L2{"2LOD reviews draft"}
-    L1 -- Reject --> N2
-    L2 -- Send back --> L1
-    L2 -- Reject --> RP
-    L2 -- Approve --> REG(["Send to Reg Relations"])
+    B -- No --> U["Update waits:<br/>MIMT sees old vs new"]
+    U --> M["MIMT accepts, dismisses<br/>or edits"]
+    C --> AI["AI assesses"]
+    M -. "Re-run assessment<br/>(MIMT's choice)" .-> AI
 
-    classDef system fill:#4f7fd9,stroke:#2f5aa8,color:#ffffff
-    classDef review fill:#9fd68a,stroke:#5c9a45,color:#1d3a12
-    classDef mimt fill:#e6dc6a,stroke:#a89d2a,color:#3a3505
-    classDef endpoint fill:#ffffff,stroke:#888888,color:#333333
-    class A,C,D,U system
-    class B,AI,L1,L2,N1,N2 review
-    class M,R mimt
-    class RP,REG endpoint
+    AI -- Reportable --> D
+    AI -- Not reportable --> N1
+
+    subgraph REP [" "]
+        D["AI drafts notification"] --> L1["1LOD reviews draft"]
+        L1 -- Approve --> L2["2LOD reviews draft"]
+        L2 -- Approve --> REG(["Send to Reg Relations"])
+        L1 -. Re-draft .-> D
+        L2 -. Send back .-> L1
+    end
+
+    subgraph NREP [" "]
+        N1["1LOD reviews<br/>not-reportable decision"] -- Approve --> N2["2LOD reviews<br/>not-reportable decision"]
+        N2 -- Approve --> RP(["Closed:<br/>not reportable"])
+    end
+
+    N1 -. "Override:<br/>either LOD" .-> D
+    L1 -. Reject .-> N2
+    L2 -. Reject .-> RP
+
+    classDef system fill:#dbe7fb,stroke:#4f7fd9,color:#1a3a73
+    classDef ai fill:#ece9fd,stroke:#7f77dd,color:#3c3489
+    classDef lod fill:#e1f5e6,stroke:#4c9a5f,color:#1d4a28
+    classDef mimt fill:#fbf3cf,stroke:#c2a822,color:#5a4b05
+    classDef done fill:#ffffff,stroke:#888888,color:#333333
+    class A,B,C,U system
+    class AI,D ai
+    class L1,L2,N1,N2 lod
+    class M mimt
+    class REG,RP done
+    style REP fill:#ffffff,stroke:#ffffff
+    style NREP fill:#ffffff,stroke:#ffffff
