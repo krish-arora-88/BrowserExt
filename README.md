@@ -1,40 +1,26 @@
 flowchart TD
-    A(["ServiceNow e-mail arrives"]) --> B{"New incident<br/>number?"}
-    B -- Yes --> C["Incident created<br/>from the e-mail"]
-    B -- No --> U["Update waits:<br/>MIMT sees old vs new"]
-    U --> M["MIMT accepts, dismisses<br/>or edits"]
-    C --> AI["AI assesses"]
-    M -. "Re-run assessment<br/>(MIMT's choice)" .-> AI
+    S(["Incident reaches the<br/>assessment agent"]) --> L{"Location known and<br/>outside US / Global?"}
+    L -- Yes --> NR1["Not reportable<br/>by rule, no AI call"]
+    L -- "No, or location missing" --> P{"Priority P1?"}
+    P -- Yes --> R1["Reportable<br/>by rule, no AI call"]
+    P -- No --> Q["AI answers the<br/>four FRB questions"]
+    Q --> Q1{"Q1: data or<br/>system impact?"}
+    Q1 -- No --> NR2["Not reportable"]
+    Q1 -- Yes --> Q2{"Any of Q2 operational,<br/>Q3 financial / reputational,<br/>Q4 systemic risk?"}
+    Q2 -- No --> NR2
+    Q2 -- Yes --> R2["Reportable"]
+    R1 --> DR(["To the drafting agent"])
+    R2 --> DR
+    NR1 --> LOD(["To 1LOD, then 2LOD,<br/>to confirm or override"])
+    NR2 --> LOD
 
-    AI -- Reportable --> D
-    AI -- Not reportable --> N1
-
-    subgraph REP [" "]
-        D["AI drafts notification"] --> L1["1LOD reviews draft"]
-        L1 -- Approve --> L2["2LOD reviews draft"]
-        L2 -- Approve --> REG(["Send to Reg Relations"])
-        L1 -. Re-draft .-> D
-        L2 -. Send back .-> L1
-    end
-
-    subgraph NREP [" "]
-        N1["1LOD reviews<br/>not-reportable decision"] -- Approve --> N2["2LOD reviews<br/>not-reportable decision"]
-        N2 -- Approve --> RP(["Closed:<br/>not reportable"])
-    end
-
-    N1 -. "Override:<br/>either LOD" .-> D
-    L1 -. Reject .-> N2
-    L2 -. Reject .-> RP
-
-    classDef system fill:#dbe7fb,stroke:#4f7fd9,color:#1a3a73
+    classDef rule fill:#dbe7fb,stroke:#4f7fd9,color:#1a3a73
     classDef ai fill:#ece9fd,stroke:#7f77dd,color:#3c3489
-    classDef lod fill:#e1f5e6,stroke:#4c9a5f,color:#1d4a28
-    classDef mimt fill:#fbf3cf,stroke:#c2a822,color:#5a4b05
+    classDef yes fill:#e1f5e6,stroke:#4c9a5f,color:#1d4a28
+    classDef no fill:#fbe9e7,stroke:#c0624a,color:#6b2414
     classDef done fill:#ffffff,stroke:#888888,color:#333333
-    class A,B,C,U system
-    class AI,D ai
-    class L1,L2,N1,N2 lod
-    class M mimt
-    class REG,RP done
-    style REP fill:#ffffff,stroke:#ffffff
-    style NREP fill:#ffffff,stroke:#ffffff
+    class L,P,Q1,Q2 rule
+    class Q ai
+    class R1,R2 yes
+    class NR1,NR2 no
+    class S,DR,LOD done
