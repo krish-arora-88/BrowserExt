@@ -2,7 +2,7 @@
 
 The compact version of `anchor-ai-backend-v2-architecture.md` (revision 7). Same backend, same database. Build from this file. The full plan holds the diagrams, the reasoning, the assumption register (its section 1) and a tested reference implementation; open it only if something here is unclear.
 
-Stack: Python 3.13, FastAPI, uvicorn, psycopg 3 with `psycopg_pool`, the `openai` SDK, Pydantic v2, Postgres. Dev: pytest. No other dependency. Target size: about 480 lines of Python in 10 files.
+Stack: Python 3.13, FastAPI, uvicorn, psycopg 3 with `psycopg_pool`, the `openai` SDK, Pydantic v2, Postgres. Dev: pytest. No other dependency. Target size: about 510 lines of Python in 11 files. The layout is flat on purpose: one file per job, no `routers/`, `services/` or `agents/` folders.
 
 ## 1. What it does
 
@@ -63,10 +63,13 @@ CREATE TABLE IF NOT EXISTS apps (code text PRIMARY KEY, name text NOT NULL, data
 | `backend/mailbox.py` | `unread() -> [(id, subject, body)]` oldest first, plain-text body; `mark_read(id)`. Written once RBC says how the mailbox is read (Graph or IMAP) |
 | `backend/leanix.py` | `lookup(code) -> dict \| None`. Port from the old LeanIX service: PingFederate token, then LeanIX token, then one GraphQL query by upper-cased external id. No token cache |
 | `backend/api.py` | 5 routes, no business rules |
+| `backend/evaluate.py` | `run(cases) -> float`, and a command-line entry (section 9) |
 | `backend/prompts/assessment.md`, `drafting.md` | system prompts, carried over from the old repo (section 9) |
 | `tests/test_workflow.py`, `tests/test_end_to_end.py` | section 10 |
 
-Each part meets the rest at the functions listed, so any part can be replaced alone. Environment, each read in the module that uses it: `DATABASE_URL`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, mailbox and LeanIX variables, `WORKERS` (default 2), `INTAKE` (default 1). No `.env` loader.
+Each part meets the rest at the functions listed, so any part can be replaced alone.
+
+Where to change what: who may act, the review chain, fields, labels, rule switches → `policy.py`. What an action requires or does → its `case` in `decide`. The model → `LLM_MODEL`. What the AI is told → `prompts/*.md` and the `Prose` descriptions. How an email is read → `intake.parse`. A new agent step → a function and an entry in `agents.STEPS`. Environment, each read in the module that uses it: `DATABASE_URL`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`, mailbox and LeanIX variables, `WORKERS` (default 2), `INTAKE` (default 1). No `.env` loader.
 
 ## 4. `policy.py` and models
 
@@ -181,6 +184,8 @@ Copy assessment v11 and drafting v4 from the old repo, then:
 - `assessment.md`: keep role, Q1 to Q4 with thresholds, the containment check, the deadline/channel override, confidence calibration and the four examples. Drop the "begin with Yes or No" format and the MIMT-draft, reviewer-feedback and similar-incident notes. Paste in the 15 regulatory requirement rows. Say `applications` is catalogue context and a criticality label alone is never evidence.
 - `drafting.md`: keep the style guide, field rules, early-stage sentences and self-check. Drop the workflow narrative. Add: when `comments_to_address` is not empty, change only what the comments ask and return everything else verbatim; when `current_draft` exists with no comments, bring it in line with the incident and keep human wording that is still true; a missing fact is written "TBC", never invented; the incident may have been assessed as not reportable and is drafted all the same.
 
+**`evaluate.run(cases)`**, for a model or prompt change. `cases` is a JSON-lines file of `{"number", "details", "reportable"}`. For each case, build an incident row in memory from `Details(**details)`, run `agents.assess`, then `agents.draft`. Print each case assessed wrong and the count right with the model's name. Write every row `{number, expected, got, by, assessment, draft}` to `<cases stem>.<LLM_MODEL>.jsonl` beside the cases file. Return the share right. It never writes to `incidents`. Run as `LLM_MODEL=<model> python -m backend.evaluate evaluation/cases.jsonl`; the entry point calls `db.init()` first. Prompts are read from file at every call, and their versions are git history: no prompt-version folder or switch.
+
 ## 10. Tests that must pass
 
 `test_workflow.py` (no database): every row of the section 6 table with the default policy, each refusal condition, `policy.missing`, and `emailed`: a repeated email returns `{}`; changes accumulate; a field that returns to the `details` value leaves `pending`; a dismissed change is not offered again; a closed incident gets `pending = {}`. One test changes policy and checks the behaviour follows: `accept` given to the reviewer holding the incident, `PENDING_BLOCKS_APPROVAL` off, `edit` given to lod1 as well.
@@ -193,6 +198,7 @@ Copy assessment v11 and drafting v4 from the old repo, then:
 5. Emails: parse, create, a stray email is marked read, a change fills `pending` and blocks approval, a repeat is a no-op, `accept` re-assesses nothing, `reassess` runs both agents again.
 6. A comment added while a draft is being written restarts the draft, and the winning draft saw it.
 7. Eight workers on twelve incidents run each step exactly once.
+8. `evaluate.run` on three cases with one wrong returns 2/3, writes the answers file with drafts, and leaves the database incident of the same number untouched.
 
 ## 11. Rules for the coding agent
 
@@ -210,5 +216,9 @@ Copy assessment v11 and drafting v4 from the old repo, then:
 1. `schema.sql`, `db.py`, a scratch database `anchor_test`. Load `apps` from `anchor_ai_dev.cuso_applications` (`code, name, data || {description}`).
 2. `policy.py`, `models.py`, `workflow.py`, `test_workflow.py`.
 3. `llm.py`, prompts.
-4. `agents.py`, `intake.py`, `api.py`, stubs for `mailbox.py` and `leanix.py`, `main.py`, `test_end_to_end.py`.
-5. `mailbox.py`, `leanix.py`, one real email end to end.
+4. `agents.py`, `intake.py`, `api.py`, `evaluate.py`, stubs for `mailbox.py` and `leanix.py`, `main.py`, `test_end_to_end.py`.
+5. `mailbox.py`, `leanix.py`, one real email end to end. Fill `evaluation/cases.jsonl` from the old evaluation data.
+
+## 13. Not built, by assumption
+
+No auth. No sending to regulators and no record that a notification was sent. No update notification after closing. A later email is held, not applied. No migration of old data. No automatic score for drafts. Each is a row or an open question in the full plan's section 1, with the cost of changing it.
