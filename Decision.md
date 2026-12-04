@@ -1,5 +1,7 @@
-Option 2 (Extend conversations), reusing the existing route and query in backend/routers/feedback.py:
-- Add optional query params to GET /feedback/conversations: date_from, date_to, thumbs_down (bool), escalated (bool), reviewed (bool, based on the feedback count the list already computes), limit, offset.
-- With no params, behaviour and response shape stay exactly as today.
-- No new route, no new service function if the existing one can take the filters. Extend the existing tests in tests/test_feedback_router.py.
-- Return the total count for pagination only if it fits the existing response without breaking current callers. If it doesn't, tell me first.
+Option 1 (EIMO review route only), with these rules:
+- Unmask only on GET /feedback/conversations/{id}/history, and only when the server-side session says the user is EIMO (from their AD groups, never from a client-sent value).
+- Any other role on that route gets the masked version, same as today.
+- User-facing history and chat routes are unchanged.
+- Mark unmasked messages in the response so the UI can label them "Draft, not shown to the employee". Use an existing field if one fits; if it needs a new one, tell me first.
+- Tests: EIMO sees the draft, non-EIMO sees the mask, user-facing history still masks.
+- Keep the unmask check in one place so it can be turned off in one line if Q10 is answered differently.
