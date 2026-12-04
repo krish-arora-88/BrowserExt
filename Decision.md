@@ -1,6 +1,5 @@
-Option 1 (Delete live → remove doc), with the rule made explicit:
-- Live version = the accepted version if one exists; otherwise v1 if v1 still exists; otherwise none.
-- Deleting the live version removes the correction doc. Nothing is re-synced automatically. Remaining versions stay not-live until someone accepts one.
-- Deleting a non-live version never touches the doc.
-- Return the live version (or none) in the feedback list response as a derived field, no schema change, so the UI can show "not live, needs acceptance".
-- If deletes are already audited somewhere, record who deleted and when. If not, tell me and don't add it.
+Option 2 (Extend conversations), reusing the existing route and query in backend/routers/feedback.py:
+- Add optional query params to GET /feedback/conversations: date_from, date_to, thumbs_down (bool), escalated (bool), reviewed (bool, based on the feedback count the list already computes), limit, offset.
+- With no params, behaviour and response shape stay exactly as today.
+- No new route, no new service function if the existing one can take the filters. Extend the existing tests in tests/test_feedback_router.py.
+- Return the total count for pagination only if it fits the existing response without breaking current callers. If it doesn't, tell me first.
