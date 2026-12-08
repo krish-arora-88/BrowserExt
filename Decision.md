@@ -1,6 +1,12 @@
-Option 1 (Remove the correction doc), with these rules:
-- Accepting a Correct version deletes the live correction doc, and the message counts as resolved with no correction live.
-- A Correct version never creates or syncs a correction doc, on submit or on accept.
-- Deleting an accepted Correct version later does not re-sync any other version. Remaining versions stay not-live until someone accepts one.
-- The derived "live version" field must reflect the correction doc that actually exists (which version, or none), not a recomputed guess.
-- Tests: accept Correct while a corrected v1 is live removes the doc; delete that accepted Correct version leaves no doc; submitting a Correct v1 alone creates no doc.
+3. Yes, call the RAG service in-process, same code path as chat. No HTTP, no API key.
+   - Embeddings: use the app's existing Lumina embedding client. First check whether REGRESSION_EMBEDDING_MODEL is the same model the app uses. If it differs, stop and tell me, because the 0.75 threshold was set on that model.
+   - KPIs: don't hide test sessions, don't create them. Each question runs with no history and writes no session or message rows. Only the run and its results are stored. If the service can't answer without a session, tell me before adding any flag.
+   - A run takes minutes, so the endpoint starts it as a background task and returns a run id. Store a status (running, completed, failed). Refuse a new run while one is running. Treat a run stuck in running past a timeout as failed.
+
+4. (a) Run now only. No in-app scheduler, never (b). Make the run endpoint callable with the existing API key so an OpenShift CronJob can call it later with no code change. Hide "next run" until the cadence (Q7) is decided.
+
+5. One idempotent seed script that reads golden_qa.json and inserts only rows whose id isn't already in the table. Table definition goes wherever the other tables are defined. After seeding, the database is the source of truth. Leave the JSON and the test harness untouched.
+
+6. Agreed. Two constants in config.py: per-question cut-off 0.75 (same value as the harness) and average target 0.90. No other thresholds.
+
+7. Leave delete out, it isn't on the slide. But each run result must store its own copy of the question, the golden answer, the chatbot's answer and the score, so editing a question later never changes past runs.
